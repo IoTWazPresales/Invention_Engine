@@ -1,0 +1,6 @@
+node_modules/
+.next/
+*.pyc
+__pycache__/
+apps/api/.venv/
+apps/api/discovery_os.db
