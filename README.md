@@ -61,6 +61,16 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+Windows PowerShell equivalent:
+
+```powershell
+cd apps\api
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
 Optional seed workspace (run after API starts):
 
 ```bash
@@ -72,6 +82,14 @@ DISCOVERY_API_BASE=http://127.0.0.1:8000 python seed_benchmarks.py
 
 ```bash
 cd /workspace/Invention_Engine
+npm install
+npm run web:dev
+```
+
+Windows PowerShell equivalent:
+
+```powershell
+cd C:\Invention_Engine-work
 npm install
 npm run web:dev
 ```
@@ -140,6 +158,16 @@ Scoring compares benchmark expectations vs observed outputs for:
    - `POST /merge-proposals/{id}/review`
 
 Uncertain normalization and merge candidates remain review-first (not auto-merged).
+
+## Troubleshooting
+
+- `TypeError: Failed to fetch` in web UI typically means the API is not reachable from the browser.
+  - Confirm API is running at `http://127.0.0.1:8000/docs`.
+  - Confirm web app is running at `http://localhost:3000`.
+  - If you use a non-default API host/port, set `NEXT_PUBLIC_API_BASE` before starting web:
+    - PowerShell: `$env:NEXT_PUBLIC_API_BASE = "http://127.0.0.1:8000"`
+    - Bash: `export NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000`
+- If install fails on Python 3.14 while building `pydantic-core`, use Python 3.12/3.13 for this MVP.
 
 ## Phase 3B research brief workflow
 

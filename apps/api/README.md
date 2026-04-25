@@ -10,6 +10,16 @@ pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
+PowerShell equivalent:
+
+```powershell
+cd apps\api
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m uvicorn app.main:app --reload
+```
+
 ## Phase 3A ingestion quickstart
 
 1. Ingest source text:
@@ -50,3 +60,11 @@ curl -X POST http://127.0.0.1:8000/workspaces/1/research-briefs \
 curl http://127.0.0.1:8000/workspaces/1/research-briefs
 curl http://127.0.0.1:8000/research-briefs/1
 ```
+
+## Troubleshooting
+
+- `TypeError: Failed to fetch` in the web upload flow means browser could not reach API.
+  - Ensure API is running on `http://127.0.0.1:8000`.
+  - Ensure web app is running on `http://localhost:3000`.
+  - If API is on another host/port, set `NEXT_PUBLIC_API_BASE` before web startup.
+- If `pip install` fails on Python 3.14 building `pydantic-core`, create your venv with Python 3.12/3.13.

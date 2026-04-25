@@ -20,6 +20,7 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
   const [pasteTitle, setPasteTitle] = useState('')
   const [pasteText, setPasteText] = useState('')
   const [selectedBriefId, setSelectedBriefId] = useState<number | null>(null)
+  const [uiError, setUiError] = useState<string | null>(null)
 
   const nodesQ = useQuery({ queryKey: ['nodes', workspaceId], queryFn: () => apiGet<Node[]>(`/workspaces/${workspaceId}/nodes`) })
   const edgesQ = useQuery({ queryKey: ['edges', workspaceId], queryFn: () => apiGet<Edge[]>(`/workspaces/${workspaceId}/edges`) })
@@ -94,27 +95,39 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
 
   async function ingestPaste() {
     if (!pasteTitle || !pasteText) return
-    await apiPost('/sources/ingest', {
-      workspace_id: workspaceId,
-      title: pasteTitle,
-      content: pasteText,
-      source_type: 'pasted_text',
-      content_format: 'text',
-    })
-    setPasteText('')
-    sourcesQ.refetch()
+    try {
+      setUiError(null)
+      await apiPost('/sources/ingest', {
+        workspace_id: workspaceId,
+        title: pasteTitle,
+        content: pasteText,
+        source_type: 'pasted_text',
+        content_format: 'text',
+      })
+      setPasteText('')
+      sourcesQ.refetch()
+    } catch (err) {
+      setUiError(err instanceof Error ? err.message : 'Failed to ingest source text.')
+    }
   }
 
   async function handleFileUpload(e: ChangeEvent<HTMLInputElement>) {
     const f = e.target.files?.[0]
     if (!f) return
-    const form = new FormData()
-    form.append('workspace_id', String(workspaceId))
-    form.append('title', f.name)
-    form.append('source_type', 'uploaded_file')
-    form.append('file', f)
-    await apiPostForm('/sources/upload', form)
-    sourcesQ.refetch()
+    try {
+      setUiError(null)
+      const form = new FormData()
+      form.append('workspace_id', String(workspaceId))
+      form.append('title', f.name)
+      form.append('source_type', 'uploaded_file')
+      form.append('file', f)
+      await apiPostForm('/sources/upload', form)
+      sourcesQ.refetch()
+    } catch (err) {
+      setUiError(err instanceof Error ? err.message : 'Failed to upload source file.')
+    } finally {
+      e.target.value = ''
+    }
   }
 
   return (
@@ -124,16 +137,27 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
         <div className="flex gap-2">
           {(['graph','three','analysis'] as Mode[]).map((m) => <button key={m} className={`px-3 py-1 rounded ${mode===m ? 'bg-cyan-700' : 'bg-zinc-900'}`} onClick={() => setMode(m)}>{m.toUpperCase()}</button>)}
           <button className="px-3 py-1 bg-zinc-900 rounded" onClick={async () => {
-            const root = nodesQ.data?.find((n) => n.type === 'concept')
-            if (root) await apiPost(`/workspaces/${workspaceId}/analysis/blockers?target_node_id=${root.id}`)
-            nodesQ.refetch()
+            try {
+              setUiError(null)
+              const root = nodesQ.data?.find((n) => n.type === 'concept')
+              if (root) await apiPost(`/workspaces/${workspaceId}/analysis/blockers?target_node_id=${root.id}`)
+              nodesQ.refetch()
+            } catch (err) {
+              setUiError(err instanceof Error ? err.message : 'Failed to run blocker analysis.')
+            }
           }}>Analyze Blockers</button>
           <button className="px-3 py-1 bg-zinc-900 rounded" onClick={async () => {
-            await apiPost(`/workspaces/${workspaceId}/research-briefs`, { target_node_id: selectedNode?.id ?? null })
-            briefsQ.refetch()
+            try {
+              setUiError(null)
+              await apiPost(`/workspaces/${workspaceId}/research-briefs`, { target_node_id: selectedNode?.id ?? null })
+              briefsQ.refetch()
+            } catch (err) {
+              setUiError(err instanceof Error ? err.message : 'Failed to generate research brief.')
+            }
           }}>Generate Research Brief</button>
         </div>
       </div>
+      {uiError && <div className="panel p-2 border border-red-700 text-red-200 text-xs">{uiError}</div>}
       <div className="flex-1 grid grid-cols-12 gap-2 min-h-0">
         <aside className="col-span-2 panel p-3 overflow-auto">
           <h3 className="font-medium mb-2">Layers</h3>
@@ -148,8 +172,13 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
           <button className="mt-1 text-xs px-2 py-1 bg-zinc-800 rounded" onClick={ingestPaste}>Add Text Source</button>
           <input className="mt-2 text-xs" type="file" accept=".txt,.md,.markdown,.html,.htm,.pdf" onChange={handleFileUpload} />
           {selectedSourceId && <button className="mt-2 text-xs px-2 py-1 bg-zinc-800 rounded" onClick={async ()=>{
-            await apiPost(`/sources/${selectedSourceId}/extract`)
-            sourceChunksQ.refetch(); sourceClaimsQ.refetch(); assumptionsQ.refetch(); tagsQ.refetch(); normalizedQ.refetch(); linksQ.refetch(); mergesQ.refetch(); provenanceQ.refetch(); nodesQ.refetch();
+            try {
+              setUiError(null)
+              await apiPost(`/sources/${selectedSourceId}/extract`)
+              sourceChunksQ.refetch(); sourceClaimsQ.refetch(); assumptionsQ.refetch(); tagsQ.refetch(); normalizedQ.refetch(); linksQ.refetch(); mergesQ.refetch(); provenanceQ.refetch(); nodesQ.refetch();
+            } catch (err) {
+              setUiError(err instanceof Error ? err.message : 'Failed to run source extraction.')
+            }
           }}>Run Extraction</button>}
         </aside>
         <section className="col-span-7 panel overflow-hidden">
