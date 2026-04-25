@@ -1,0 +1,13 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background: #030303;
+  color: #e8eef5;
+}
+
+.panel {
+  @apply bg-panel border border-zinc-800 rounded-lg;
+  box-shadow: 0 0 0.4rem rgba(51, 211, 255, 0.15);
+}
