@@ -3,7 +3,11 @@
   "private": true,
   "workspaces": ["apps/web"],
   "scripts": {
-    "web:dev": "npm --workspace apps/web run dev",
-    "web:build": "npm --workspace apps/web run build"
+    "web:dev": "npm --workspace apps/web run dev -- --port 3010",
+    "web:build": "npm --workspace apps/web run build",
+    "api:dev": "cd apps/api && python -m uvicorn app.main:app --host 127.0.0.1 --port 8010 --reload",
+    "dev": "python scripts/dev_runner.py",
+    "test:api": "cd apps/api && python -m pytest -q",
+    "verify:e2e": "cd apps/api && python e2e_demo.py"
   }
 }

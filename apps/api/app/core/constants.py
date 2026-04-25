@@ -6,6 +6,8 @@ DEFAULT_LAYERS = [
     ("requirements_systems", "Requirements / Systems", "System requirements and subsystem decomposition."),
     ("energy", "Energy", "Power budgets, thermodynamics, energy architectures."),
     ("materials", "Materials", "Materials science and fabrication constraints."),
+    ("chemistry", "Chemistry", "Chemical pathways, catalysis, reactions, synthesis."),
+    ("biology", "Biology", "Bio-inspired mechanisms, biological constraints, analogs."),
     ("simulation", "Simulation", "Models, numerical methods, calibration."),
     ("experiments", "Experiments", "Validation pathways and empirical tests."),
     ("sources", "Sources", "Papers, studies, references, provenance."),
@@ -15,11 +17,11 @@ DEFAULT_LAYERS = [
 ]
 
 NODE_TYPES = [
-    "concept", "equation", "theory", "constraint", "plausibility", "requirement", "subsystem", "energy", "material", "simulation", "experiment", "source", "claim", "blocker", "breakthrough", "hypothesis", "agent_finding", "decision"
+    "concept", "equation", "theory", "constraint", "plausibility", "requirement", "subsystem", "energy", "material", "simulation", "experiment", "source", "claim", "blocker", "breakthrough", "hypothesis", "agent_finding", "decision", "mechanism", "observation", "implication"
 ]
 
 EDGE_TYPES = [
-    "supports", "contradicts", "depends_on", "requires", "derived_from", "implies", "blocked_by", "enables", "weakens", "strengthens", "tested_by", "simulated_by", "estimated_by", "analogous_to", "may_be_solved_by", "prerequisite_for", "related_to"
+    "supports", "contradicts", "constrains", "depends_on", "requires", "derived_from", "implies", "blocked_by", "enables", "weakens", "strengthens", "tested_by", "simulated_by", "estimated_by", "analogous_to", "may_be_solved_by", "prerequisite_for", "related_to"
 ]
 
 AGENT_ROLES = [

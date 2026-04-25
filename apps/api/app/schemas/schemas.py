@@ -154,3 +154,23 @@ class MergeProposalReview(BaseModel):
 class ResearchBriefCreate(BaseModel):
     target_node_id: int | None = None
     options: dict[str, Any] | None = None
+
+
+class CurrentStateReportCreate(BaseModel):
+    target_node_id: int | None = None
+    options: dict[str, Any] | None = None
+
+
+class RetrievalPlanCreate(BaseModel):
+    root_concept: str | None = None
+    objective: str | None = None
+
+
+class RetrievalRunCreate(BaseModel):
+    session_id: int
+    max_candidates_per_query: int = 3
+
+
+class RetrievalExpandCreate(BaseModel):
+    rationale: str = "Coverage gap expansion"
+    domains: list[str] = []

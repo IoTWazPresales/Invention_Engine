@@ -9,7 +9,7 @@ import { ChangeEvent, useEffect, useMemo, useState } from 'react'
 import { apiGet, apiPost, apiPostForm } from '@/lib/api'
 import { Edge, Layer, Node, Source, SourceChunk } from '@/lib/types'
 
-type Mode = 'graph' | 'three' | 'analysis'
+type Mode = 'graph' | 'three' | 'analysis' | 'retrieval' | 'current_state'
 
 const inspectorTabs = ['Overview','Claims','Equations','Sources','Blockers','Breakthroughs','Hypotheses','Experiments','Feasibility','Agent Findings','Dependency Chains']
 
@@ -20,6 +20,7 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
   const [pasteTitle, setPasteTitle] = useState('')
   const [pasteText, setPasteText] = useState('')
   const [selectedBriefId, setSelectedBriefId] = useState<number | null>(null)
+  const [selectedReportId, setSelectedReportId] = useState<number | null>(null)
   const [uiError, setUiError] = useState<string | null>(null)
 
   const nodesQ = useQuery({ queryKey: ['nodes', workspaceId], queryFn: () => apiGet<Node[]>(`/workspaces/${workspaceId}/nodes`) })
@@ -59,6 +60,12 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
   const mergesQ = useQuery({ queryKey: ['merges', workspaceId], queryFn: () => apiGet<any[]>(`/workspaces/${workspaceId}/merge-proposals`) })
 
   const briefsQ = useQuery({ queryKey: ['briefs', workspaceId], queryFn: () => apiGet<any[]>(`/workspaces/${workspaceId}/research-briefs`) })
+  const reportsQ = useQuery({ queryKey: ['current-state-reports', workspaceId], queryFn: () => apiGet<any[]>(`/workspaces/${workspaceId}/current-state-reports`) })
+  const reportDetailQ = useQuery({
+    queryKey: ['current-state-report-detail', selectedReportId],
+    enabled: !!selectedReportId,
+    queryFn: () => apiGet<any>(`/current-state-reports/${selectedReportId}`),
+  })
   const briefDetailQ = useQuery({
     queryKey: ['brief-detail', selectedBriefId],
     enabled: !!selectedBriefId,
@@ -76,6 +83,7 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
     bridges: await apiGet<any>(`/workspaces/${workspaceId}/analysis/bridges`),
     program: await apiGet<any[]>(`/workspaces/${workspaceId}/analysis/program`),
   }) })
+  const retrievalSessionsQ = useQuery({ queryKey: ['retrieval-sessions', workspaceId], queryFn: () => apiGet<any[]>(`/workspaces/${workspaceId}/retrieval/sessions`) })
 
   const [rfNodes, setRfNodes] = useState<any[]>([])
   const [rfEdges, setRfEdges] = useState<any[]>([])
@@ -135,7 +143,26 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
       <div className="panel p-3 flex justify-between items-center">
         <div className="font-semibold">Workspace #{workspaceId}</div>
         <div className="flex gap-2">
-          {(['graph','three','analysis'] as Mode[]).map((m) => <button key={m} className={`px-3 py-1 rounded ${mode===m ? 'bg-cyan-700' : 'bg-zinc-900'}`} onClick={() => setMode(m)}>{m.toUpperCase()}</button>)}
+          {(['graph','three','analysis','retrieval','current_state'] as Mode[]).map((m) => <button key={m} className={`px-3 py-1 rounded ${mode===m ? 'bg-cyan-700' : 'bg-zinc-900'}`} onClick={() => setMode(m)}>{m.toUpperCase()}</button>)}
+          <button className="px-3 py-1 bg-zinc-900 rounded" onClick={async () => {
+            try {
+              setUiError(null)
+              const plan = await apiPost<any>(`/workspaces/${workspaceId}/retrieval/plan`, { root_concept: selectedNode?.title ?? undefined, objective: nodesQ.data?.find((n)=>n.type==='concept')?.summary ?? undefined })
+              await apiPost(`/workspaces/${workspaceId}/retrieval/run`, { session_id: plan.id, max_candidates_per_query: 2 })
+              retrievalSessionsQ.refetch()
+            } catch (err) {
+              setUiError(err instanceof Error ? err.message : 'Failed retrieval run.')
+            }
+          }}>Run Retrieval</button>
+          <button className="px-3 py-1 bg-zinc-900 rounded" onClick={async () => {
+            try {
+              setUiError(null)
+              await apiPost(`/workspaces/${workspaceId}/current-state-reports`, { target_node_id: selectedNode?.id ?? null, options: { mode: 'map_reality' } })
+              reportsQ.refetch()
+            } catch (err) {
+              setUiError(err instanceof Error ? err.message : 'Failed to generate current-state report.')
+            }
+          }}>Generate Current-State</button>
           <button className="px-3 py-1 bg-zinc-900 rounded" onClick={async () => {
             try {
               setUiError(null)
@@ -166,6 +193,10 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
           {(sourcesQ.data ?? []).map((s) => <button key={s.id} className={`block text-left text-xs py-1 w-full ${selectedSourceId===s.id?'text-cyan-300':''}`} onClick={() => setSelectedSourceId(s.id)}>{s.title}</button>)}
           <h3 className="font-medium mt-4 mb-2">Research Briefs</h3>
           {(briefsQ.data ?? []).slice(0,6).map((b:any) => <button key={b.id} className={`block text-left text-xs py-1 w-full ${selectedBriefId===b.id?'text-cyan-300':''}`} onClick={() => setSelectedBriefId(b.id)}>{b.title}</button>)}
+          <h3 className="font-medium mt-4 mb-2">Current-State Reports</h3>
+          {(reportsQ.data ?? []).slice(0,6).map((r:any) => <button key={r.id} className={`block text-left text-xs py-1 w-full ${selectedReportId===r.id?'text-cyan-300':''}`} onClick={() => setSelectedReportId(r.id)}>{r.title}</button>)}
+          <h3 className="font-medium mt-4 mb-2">Retrieval Sessions</h3>
+          {(retrievalSessionsQ.data ?? []).slice(0,6).map((s:any) => <div key={s.id} className="text-xs text-zinc-400">#{s.id} {s.status}</div>)}
           <h3 className="font-medium mt-4 mb-2">Ingest</h3>
           <input className="w-full mb-1 text-xs bg-zinc-900 p-1" placeholder="Source title" value={pasteTitle} onChange={(e)=>setPasteTitle(e.target.value)} />
           <textarea className="w-full text-xs bg-zinc-900 p-1" rows={4} placeholder="Paste text..." value={pasteText} onChange={(e)=>setPasteText(e.target.value)} />
@@ -191,11 +222,36 @@ export default function WorkspaceShell({ workspaceId }: { workspaceId: number })
             <div className="panel p-3"><h4 className="font-semibold">Research Program</h4>{analysisQ.data?.program?.map((p:any,idx:number)=><div key={idx} className="text-sm">P{p.priority}: {p.subproblem}</div>)}</div>
             <div className="panel p-3 col-span-2"><h4 className="font-semibold">Plausibility Breakdown</h4><pre className="text-xs text-cyan-100 whitespace-pre-wrap">{JSON.stringify(analysisQ.data?.plausibility, null, 2)}</pre></div>
           </div>}
+          {mode === 'retrieval' && <div className="p-4 space-y-3 overflow-auto h-full">
+            {(retrievalSessionsQ.data ?? []).slice(0,8).map((s:any) => <div key={s.id} className="panel p-3">
+              <div className="font-semibold">Session #{s.id} • {s.status}</div>
+              <div className="text-xs text-zinc-400">{s.root_concept}</div>
+              <pre className="text-xs mt-2 whitespace-pre-wrap">{JSON.stringify(JSON.parse(s.coverage_summary_json || '{}'), null, 2)}</pre>
+            </div>)}
+          </div>}
+          {mode === 'current_state' && <div className="p-4 space-y-3 overflow-auto h-full">
+            {reportDetailQ.data ? <>
+              <div className="panel p-3">
+                <div className="font-semibold">{reportDetailQ.data.title}</div>
+                <div className="text-xs text-zinc-400">Plausibility: {reportDetailQ.data.overall_plausibility}</div>
+                <div className="text-sm mt-2">{reportDetailQ.data.summary}</div>
+              </div>
+              <div className="panel p-3">
+                <h4 className="font-semibold">Next Actions</h4>
+                {(reportDetailQ.data.report?.next_actions ?? []).map((a:any, idx:number) => <div key={idx} className="text-sm mt-1">{a.action}: {a.reason}</div>)}
+              </div>
+            </> : <div className="text-sm text-zinc-500">Generate and select a current-state report.</div>}
+          </div>}
         </section>
         <aside className="col-span-3 panel p-3 overflow-auto">
           <h3 className="font-medium mb-2">Inspector</h3>
           <div className="flex flex-wrap gap-1 mb-3">{inspectorTabs.map((t) => <span key={t} className="text-[10px] px-2 py-1 rounded bg-zinc-900">{t}</span>)}</div>
-          {selectedBriefId && briefDetailQ.data ? <div className="space-y-2 text-xs">
+          {selectedReportId && reportDetailQ.data ? <div className="space-y-2 text-xs">
+            <div className="font-semibold">{reportDetailQ.data.title}</div>
+            <div className="text-zinc-400">Current-State Plausibility: {reportDetailQ.data.overall_plausibility}</div>
+            <details open><summary className="cursor-pointer">Open Questions</summary>{(reportDetailQ.data.report?.open_questions ?? []).map((q:string, idx:number)=> <div key={idx} className="mt-1 p-1 bg-zinc-900 rounded">{q}</div>)}</details>
+            <details><summary className="cursor-pointer">Domain Map</summary>{(reportDetailQ.data.report?.domain_map ?? []).slice(0,10).map((d:any, idx:number)=> <div key={idx} className="mt-1 p-1 bg-zinc-900 rounded">{d.branch}: {d.count}</div>)}</details>
+          </div> : selectedBriefId && briefDetailQ.data ? <div className="space-y-2 text-xs">
             <div className="font-semibold">{briefDetailQ.data.title}</div>
             <div className="text-zinc-400">Plausibility: {briefDetailQ.data.overall_plausibility}</div>
             <pre className="text-[11px] bg-zinc-900 p-2 rounded whitespace-pre-wrap">{briefDetailQ.data.brief?.sections?.executive_summary?.text}</pre>

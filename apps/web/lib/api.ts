@@ -1,9 +1,9 @@
 function resolveApiBase() {
   if (process.env.NEXT_PUBLIC_API_BASE) return process.env.NEXT_PUBLIC_API_BASE
   if (typeof window !== 'undefined') {
-    return `${window.location.protocol}//${window.location.hostname}:8000`
+    return `${window.location.protocol}//${window.location.hostname}:8010`
   }
-  return 'http://127.0.0.1:8000'
+  return 'http://127.0.0.1:8010'
 }
 
 const API_BASE = resolveApiBase()
@@ -20,7 +20,7 @@ export async function apiGet<T>(path: string): Promise<T> {
     return res.json()
   } catch (err) {
     if (err instanceof TypeError) {
-      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running on port 8000 and CORS is enabled.`)
+      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running and CORS is enabled.`)
     }
     throw err
   }
@@ -37,7 +37,7 @@ export async function apiPost<T>(path: string, body?: unknown): Promise<T> {
     return res.json()
   } catch (err) {
     if (err instanceof TypeError) {
-      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running on port 8000 and CORS is enabled.`)
+      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running and CORS is enabled.`)
     }
     throw err
   }
@@ -53,7 +53,7 @@ export async function apiPostForm<T>(path: string, form: FormData): Promise<T> {
     return res.json()
   } catch (err) {
     if (err instanceof TypeError) {
-      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running on port 8000 and CORS is enabled.`)
+      throw new Error(`Network error calling ${API_BASE}${path}. Ensure API is running and CORS is enabled.`)
     }
     throw err
   }

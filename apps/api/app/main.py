@@ -24,11 +24,17 @@ from app.models.models import (
     Hypothesis,
     Layer,
     LinkProposal,
+    CoverageGap,
     MergeProposal,
     Node,
     NormalizedTerm,
     ProvenanceRecord,
+    CurrentStateReport,
+    RetrievalQuery,
+    RetrievalSession,
+    RetrievedSourceCandidate,
     ResearchBrief,
+    SearchExpansionDecision,
     Source,
     SourceChunk,
     SourceSection,
@@ -46,6 +52,10 @@ from app.schemas.schemas import (
     MergeProposalReview,
     NodeCreate,
     NodePatch,
+    CurrentStateReportCreate,
+    RetrievalExpandCreate,
+    RetrievalPlanCreate,
+    RetrievalRunCreate,
     SourceCreate,
     SourceIngestRequest,
     ResearchBriefCreate,
@@ -53,6 +63,7 @@ from app.schemas.schemas import (
 )
 from app.services.agent_runtime import ADAPTERS
 from app.services.benchmark_seed import seed_benchmark_workspaces
+from app.services.current_state import generate_current_state_report
 from app.services.discovery_engine import (
     analysis_program,
     analyze_blockers,
@@ -71,12 +82,14 @@ from app.services.extraction_pipeline import (
 )
 from app.services.provenance import add_provenance
 from app.services.research_brief import generate_research_brief, refresh_research_brief
+from app.services.retrieval_engine import build_retrieval_plan, expand_retrieval, run_retrieval
 
 app = FastAPI(title="Discovery OS API")
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=["http://localhost:3010", "http://127.0.0.1:3010"],
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -550,6 +563,92 @@ def analysis_hypothesis(workspace_id: int, blocker_id: int, db: Session = Depend
     if not hyp:
         raise HTTPException(404, "Blocker not found")
     return model_to_dict(hyp)
+
+
+@app.post("/workspaces/{workspace_id}/analysis/current-state")
+def analysis_current_state(workspace_id: int, target_node_id: int | None = None, db: Session = Depends(get_db)):
+    report = generate_current_state_report(db, workspace_id, target_node_id=target_node_id)
+    if not report:
+        raise HTTPException(404, "Workspace not found")
+    out = model_to_dict(report)
+    out["report"] = json.loads(report.report_json or "{}")
+    return out
+
+
+@app.post("/workspaces/{workspace_id}/current-state-reports")
+def create_current_state_report(workspace_id: int, payload: CurrentStateReportCreate, db: Session = Depends(get_db)):
+    report = generate_current_state_report(db, workspace_id, target_node_id=payload.target_node_id, options=payload.options)
+    if not report:
+        raise HTTPException(404, "Workspace not found")
+    out = model_to_dict(report)
+    out["report"] = json.loads(report.report_json or "{}")
+    return out
+
+
+@app.get("/workspaces/{workspace_id}/current-state-reports")
+def list_current_state_reports(workspace_id: int, db: Session = Depends(get_db)):
+    return [model_to_dict(r) for r in db.query(CurrentStateReport).filter(CurrentStateReport.workspace_id == workspace_id).order_by(CurrentStateReport.updated_at.desc()).all()]
+
+
+@app.get("/current-state-reports/{report_id}")
+def get_current_state_report(report_id: int, db: Session = Depends(get_db)):
+    report = db.get(CurrentStateReport, report_id)
+    if not report:
+        raise HTTPException(404, "Current state report not found")
+    out = model_to_dict(report)
+    out["report"] = json.loads(report.report_json or "{}")
+    return out
+
+
+@app.post("/workspaces/{workspace_id}/retrieval/plan")
+def create_retrieval_plan(workspace_id: int, payload: RetrievalPlanCreate, db: Session = Depends(get_db)):
+    session = build_retrieval_plan(db, workspace_id, payload.root_concept, payload.objective)
+    if not session:
+        raise HTTPException(404, "Workspace not found")
+    return model_to_dict(session)
+
+
+@app.post("/workspaces/{workspace_id}/retrieval/run")
+def run_retrieval_session(workspace_id: int, payload: RetrievalRunCreate, db: Session = Depends(get_db)):
+    result = run_retrieval(db, workspace_id, payload.session_id, payload.max_candidates_per_query)
+    if not result:
+        raise HTTPException(404, "Retrieval session not found")
+    return result.__dict__
+
+
+@app.get("/workspaces/{workspace_id}/retrieval/sessions")
+def list_retrieval_sessions(workspace_id: int, db: Session = Depends(get_db)):
+    return [model_to_dict(s) for s in db.query(RetrievalSession).filter(RetrievalSession.workspace_id == workspace_id).order_by(RetrievalSession.updated_at.desc()).all()]
+
+
+@app.get("/retrieval-sessions/{session_id}")
+def get_retrieval_session(session_id: int, db: Session = Depends(get_db)):
+    session = db.get(RetrievalSession, session_id)
+    if not session:
+        raise HTTPException(404, "Retrieval session not found")
+    out = model_to_dict(session)
+    out["plan"] = json.loads(session.plan_json or "{}")
+    out["coverage_summary"] = json.loads(session.coverage_summary_json or "{}")
+    out["queries"] = [model_to_dict(q) for q in db.query(RetrievalQuery).filter(RetrievalQuery.retrieval_session_id == session_id).order_by(RetrievalQuery.priority.asc()).all()]
+    out["gaps"] = [model_to_dict(g) for g in db.query(CoverageGap).filter(CoverageGap.retrieval_session_id == session_id).all()]
+    out["expansions"] = [model_to_dict(e) for e in db.query(SearchExpansionDecision).filter(SearchExpansionDecision.retrieval_session_id == session_id).all()]
+    return out
+
+
+@app.get("/retrieval-sessions/{session_id}/candidates")
+def list_retrieval_candidates(session_id: int, db: Session = Depends(get_db)):
+    return [model_to_dict(c) for c in db.query(RetrievedSourceCandidate).filter(RetrievedSourceCandidate.retrieval_session_id == session_id).order_by(RetrievedSourceCandidate.aggregate_score.desc()).all()]
+
+
+@app.post("/retrieval-sessions/{session_id}/expand")
+def expand_retrieval_session(session_id: int, payload: RetrievalExpandCreate, db: Session = Depends(get_db)):
+    session = db.get(RetrievalSession, session_id)
+    if not session:
+        raise HTTPException(404, "Retrieval session not found")
+    decision = expand_retrieval(db, session.workspace_id, session_id, payload.domains, payload.rationale)
+    if not decision:
+        raise HTTPException(400, "Unable to expand retrieval session")
+    return model_to_dict(decision)
 
 
 

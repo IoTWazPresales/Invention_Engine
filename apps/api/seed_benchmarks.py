@@ -1,7 +1,7 @@
 import os
 import requests
 
-BASE = os.getenv("DISCOVERY_API_BASE", "http://127.0.0.1:8000")
+BASE = os.getenv("DISCOVERY_API_BASE", "http://127.0.0.1:8010")
 
 seed = requests.post(f"{BASE}/benchmarks/seed", params={"reset_existing": True})
 seed.raise_for_status()

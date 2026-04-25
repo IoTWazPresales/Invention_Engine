@@ -51,14 +51,14 @@ docs/
 
 ## Local setup
 
-### 1) API
+### 1) API (default 8010)
 
 ```bash
 cd apps/api
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload
+uvicorn app.main:app --port 8010 --reload
 ```
 
 Windows PowerShell equivalent:
@@ -68,17 +68,17 @@ cd apps\api
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-python -m uvicorn app.main:app --reload
+python -m uvicorn app.main:app --port 8010 --reload
 ```
 
 Optional seed workspace (run after API starts):
 
 ```bash
-DISCOVERY_API_BASE=http://127.0.0.1:8000 python seed.py
-DISCOVERY_API_BASE=http://127.0.0.1:8000 python seed_benchmarks.py
+DISCOVERY_API_BASE=http://127.0.0.1:8010 python seed.py
+DISCOVERY_API_BASE=http://127.0.0.1:8010 python seed_benchmarks.py
 ```
 
-### 2) Web
+### 2) Web (default 3010)
 
 ```bash
 cd /workspace/Invention_Engine
@@ -94,8 +94,22 @@ npm install
 npm run web:dev
 ```
 
-Web app: `http://localhost:3000`
-API docs: `http://127.0.0.1:8000/docs`
+Web app: `http://localhost:3010`
+API docs: `http://127.0.0.1:8010/docs`
+
+### 3) One-command dev runner with auto-port fallback
+
+```bash
+npm run dev
+```
+
+This uses `scripts/dev_runner.py` and resolves ports like:
+- API default `8010`, fallback `8011`, `8012`, ...
+- Web default `3010`, fallback `3011`, `3012`, ...
+
+Environment overrides are supported:
+- `DISCOVERY_API_PORT`
+- `DISCOVERY_WEB_PORT`
 
 ## Seed behavior
 
@@ -140,6 +154,16 @@ Scoring compares benchmark expectations vs observed outputs for:
 - bridge concepts
 - plausibility direction
 
+## Map-Reality-first workflow (retrieval + extraction + reporting)
+
+1. Create/open a workspace.
+2. Run retrieval plan: `POST /workspaces/{id}/retrieval/plan`.
+3. Run retrieval session: `POST /workspaces/{id}/retrieval/run`.
+4. Ingest/extract sources (`/sources/ingest` or `/sources/upload`, then `/sources/{id}/extract`).
+5. Generate current-state report: `POST /workspaces/{id}/current-state-reports`.
+6. Review next actions in current-state report.
+7. Then generate research brief / attempt solution mode.
+
 ## Phase 3A extraction workflow
 
 1. `POST /sources/ingest` (text/url/html) or `POST /sources/upload` (txt/md/html/pdf).
@@ -162,12 +186,30 @@ Uncertain normalization and merge candidates remain review-first (not auto-merge
 ## Troubleshooting
 
 - `TypeError: Failed to fetch` in web UI typically means the API is not reachable from the browser.
-  - Confirm API is running at `http://127.0.0.1:8000/docs`.
-  - Confirm web app is running at `http://localhost:3000`.
+  - Confirm API is running at `http://127.0.0.1:8010/docs`.
+  - Confirm web app is running at `http://localhost:3010`.
   - If you use a non-default API host/port, set `NEXT_PUBLIC_API_BASE` before starting web:
-    - PowerShell: `$env:NEXT_PUBLIC_API_BASE = "http://127.0.0.1:8000"`
-    - Bash: `export NEXT_PUBLIC_API_BASE=http://127.0.0.1:8000`
+    - PowerShell: `$env:NEXT_PUBLIC_API_BASE = "http://127.0.0.1:8010"`
+    - Bash: `export NEXT_PUBLIC_API_BASE=http://127.0.0.1:8010`
 - If install fails on Python 3.14 while building `pydantic-core`, use Python 3.12/3.13 for this MVP.
+
+## Tests and verification commands
+
+```bash
+# backend tests
+npm run test:api
+
+# backend import/build check
+cd apps/api && source .venv/bin/activate && python -m compileall app
+
+# frontend build check
+npm run web:build
+
+# scripted e2e path:
+# create workspace -> retrieval plan -> retrieval run -> ingest -> extract
+# -> current-state report -> research brief
+npm run verify:e2e
+```
 
 ## Phase 3B research brief workflow
 

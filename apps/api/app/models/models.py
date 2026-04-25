@@ -372,3 +372,113 @@ class ResearchBrief(Base, TimestampMixin):
     summary: Mapped[str] = mapped_column(Text, default="")
     brief_json: Mapped[str] = mapped_column(Text, default="{}")
     overall_plausibility: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class CurrentStateReport(Base, TimestampMixin):
+    __tablename__ = "current_state_reports"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    target_node_id: Mapped[int | None] = mapped_column(ForeignKey("nodes.id", ondelete="SET NULL"), nullable=True)
+    title: Mapped[str] = mapped_column(String(255))
+    summary: Mapped[str] = mapped_column(Text, default="")
+    report_json: Mapped[str] = mapped_column(Text, default="{}")
+    overall_plausibility: Mapped[float] = mapped_column(Float, default=0.0)
+
+
+class RetrievalSession(Base, TimestampMixin):
+    __tablename__ = "retrieval_sessions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    root_concept: Mapped[str] = mapped_column(String(255), default="")
+    objective: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(40), default="planned")
+    plan_json: Mapped[str] = mapped_column(Text, default="{}")
+    coverage_summary_json: Mapped[str] = mapped_column(Text, default="{}")
+    marginal_value_score: Mapped[float] = mapped_column(Float, default=1.0)
+
+
+class RetrievalQuery(Base):
+    __tablename__ = "retrieval_queries"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retrieval_session_id: Mapped[int] = mapped_column(ForeignKey("retrieval_sessions.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    lane: Mapped[str] = mapped_column(String(80), index=True)
+    query_text: Mapped[str] = mapped_column(Text)
+    priority: Mapped[int] = mapped_column(Integer, default=1)
+    status: Mapped[str] = mapped_column(String(40), default="planned")
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class RetrievedSourceCandidate(Base):
+    __tablename__ = "retrieved_source_candidates"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retrieval_session_id: Mapped[int] = mapped_column(ForeignKey("retrieval_sessions.id", ondelete="CASCADE"), index=True)
+    retrieval_query_id: Mapped[int] = mapped_column(ForeignKey("retrieval_queries.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    url: Mapped[str] = mapped_column(Text, default="")
+    source_class: Mapped[str] = mapped_column(String(80), default="general_web")
+    snippet: Mapped[str] = mapped_column(Text, default="")
+    relevance_score: Mapped[float] = mapped_column(Float, default=0.0)
+    credibility_score: Mapped[float] = mapped_column(Float, default=0.0)
+    evidence_density_score: Mapped[float] = mapped_column(Float, default=0.0)
+    novelty_score: Mapped[float] = mapped_column(Float, default=0.0)
+    duplication_overlap_score: Mapped[float] = mapped_column(Float, default=0.0)
+    domain_coverage_score: Mapped[float] = mapped_column(Float, default=0.0)
+    foundational_value_score: Mapped[float] = mapped_column(Float, default=0.0)
+    recency_score: Mapped[float] = mapped_column(Float, default=0.0)
+    aggregate_score: Mapped[float] = mapped_column(Float, default=0.0)
+    status: Mapped[str] = mapped_column(String(40), default="candidate")
+    metadata_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class CoverageGap(Base):
+    __tablename__ = "coverage_gaps"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retrieval_session_id: Mapped[int] = mapped_column(ForeignKey("retrieval_sessions.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    domain: Mapped[str] = mapped_column(String(120), index=True)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    severity: Mapped[float] = mapped_column(Float, default=0.5)
+    status: Mapped[str] = mapped_column(String(40), default="open")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class SearchExpansionDecision(Base):
+    __tablename__ = "search_expansion_decisions"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    retrieval_session_id: Mapped[int] = mapped_column(ForeignKey("retrieval_sessions.id", ondelete="CASCADE"), index=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    trigger_gap_id: Mapped[int | None] = mapped_column(ForeignKey("coverage_gaps.id", ondelete="SET NULL"), nullable=True)
+    decision: Mapped[str] = mapped_column(String(40), default="expand")
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    new_queries_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class SpeculativeBridge(Base, TimestampMixin):
+    __tablename__ = "speculative_bridges"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    statement: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(60), default="speculative")
+    confidence: Mapped[float] = mapped_column(Float, default=0.25)
+    linked_blocker_id: Mapped[int | None] = mapped_column(ForeignKey("blockers.id", ondelete="SET NULL"), nullable=True)
+    linked_domain: Mapped[str] = mapped_column(String(120), default="")
+    rationale: Mapped[str] = mapped_column(Text, default="")
+    falsification_path: Mapped[str] = mapped_column(Text, default="")
+
+
+class CandidateMechanism(Base, TimestampMixin):
+    __tablename__ = "candidate_mechanisms"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    workspace_id: Mapped[int] = mapped_column(ForeignKey("workspaces.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(255))
+    mechanism: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(60), default="speculative")
+    confidence: Mapped[float] = mapped_column(Float, default=0.25)
+    assumptions_json: Mapped[str] = mapped_column(Text, default="[]")
+    linked_hypothesis_id: Mapped[int | None] = mapped_column(ForeignKey("hypotheses.id", ondelete="SET NULL"), nullable=True)
